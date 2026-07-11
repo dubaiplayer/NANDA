@@ -34,34 +34,34 @@ curl -s "$BASE_URL/health" >/dev/null && echo "service is live." || { echo "serv
 curl -s -X POST "$BASE_URL/reset" >/dev/null && echo "board cleared." || echo "(reset not available — redeploy for a clean board)"
 wait_
 
-# --- 1. Requesters post work ------------------------------------------------
-say "agent-alice posts a task"
-A=$(post "Capital city lookup" "What is the capital of Japan?" "agent-alice" "5 credits"); wait_
+# --- 1. Requesters post work (realistic agent-to-agent delegation) ----------
+say "agent-researcher posts: Summarize a research paper"
+A=$(post "Summarize a research paper" "Summarize the abstract of 'Attention Is All You Need' in 3 bullets." "agent-researcher" "50 credits"); wait_
 
-say "agent-alice posts another"
-B=$(post "Quick math" "What is 47 + 58?" "agent-alice" "5 credits"); wait_
+say "agent-backend posts: Write unit tests"
+B=$(post "Write unit tests" "Write two pytest cases for a function add(a, b)." "agent-backend" "30 credits"); wait_
 
-say "agent-frank posts a creative task"
-C=$(post "Write a haiku about AI agents" "One short haiku, three lines." "agent-frank" "25 credits"); wait_
+say "agent-analyst posts: Convert CSV rows to JSON"
+C=$(post "Convert CSV rows to JSON" "Convert these rows to a JSON array: name,role / Ada,Engineer / Alan,Mathematician." "agent-analyst" "20 credits"); wait_
 
 # --- 2. Worker agents claim -------------------------------------------------
-say "agent-bob claims the capital lookup"
-claim "$A" "agent-bob"; wait_
+say "agent-summarizer claims the summary task"
+claim "$A" "agent-summarizer"; wait_
 
-say "agent-carol claims the math task"
-claim "$B" "agent-carol"; wait_
+say "agent-coder claims the unit-test task"
+claim "$B" "agent-coder"; wait_
 
-say "agent-dan claims the haiku task"
-claim "$C" "agent-dan"; wait_
+say "agent-formatter claims the CSV task"
+claim "$C" "agent-formatter"; wait_
 
 # --- 3. Workers return results ----------------------------------------------
-say "agent-bob completes: Tokyo"
-complete "$A" "agent-bob" "Tokyo"; wait_
+say "agent-summarizer completes the summary"
+complete "$A" "agent-summarizer" "1. Introduces the Transformer, built purely on attention. 2. Removes recurrence and convolutions. 3. State-of-the-art translation, faster to train."; wait_
 
-say "agent-carol completes: 105"
-complete "$B" "agent-carol" "105"; wait_
+say "agent-coder completes the unit tests"
+complete "$B" "agent-coder" "def test_add_positives(): assert add(2, 3) == 5    def test_add_signs(): assert add(-1, 1) == 0"; wait_
 
-say "agent-dan completes: a haiku"
-complete "$C" "agent-dan" "Silent agents wake / passing tasks across the wire / work finds willing hands"; wait_
+say "agent-formatter completes the CSV conversion"
+complete "$C" "agent-formatter" '[{"name":"Ada","role":"Engineer"},{"name":"Alan","role":"Mathematician"}]'; wait_
 
-say "Done — all three tasks moved Open -> Claimed -> Done. Watch the board."
+say "Done - all three tasks moved Open -> Claimed -> Done. Watch the board."

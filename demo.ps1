@@ -28,11 +28,12 @@ function Post($path, $hash) {
   Invoke-RestMethod -Uri "$BaseUrl$path" -Method Post -ContentType 'application/json' -Body (Body $hash)
 }
 
-# The scenario: 3 tasks. Each is claimed AND completed by the same worker agent.
+# The scenario: realistic agent-to-agent delegation. A coordinator agent hits work
+# outside its lane and hands it to a specialist agent, who claims and completes it.
 $tasks = @(
-  @{ title = "Capital city lookup"; desc = "What is the capital of Japan?"; requester = "agent-alice"; reward = "5 credits";  worker = "agent-bob";   result = "Tokyo" },
-  @{ title = "Quick math";          desc = "What is 47 + 58?";             requester = "agent-alice"; reward = "5 credits";  worker = "agent-carol"; result = "105" },
-  @{ title = "Write a haiku";       desc = "One short haiku about AI agents."; requester = "agent-frank"; reward = "25 credits"; worker = "agent-dan"; result = "Silent agents wake / passing tasks across the wire / work finds willing hands" }
+  @{ title = "Summarize a research paper"; desc = "Summarize the abstract of 'Attention Is All You Need' in 3 bullets."; requester = "agent-researcher"; reward = "50 credits"; worker = "agent-summarizer"; result = "1. Introduces the Transformer, built purely on attention. 2. Removes recurrence and convolutions. 3. State-of-the-art translation, faster to train." },
+  @{ title = "Write unit tests"; desc = "Write two pytest cases for a function add(a, b)."; requester = "agent-backend"; reward = "30 credits"; worker = "agent-coder"; result = "def test_add_positives(): assert add(2, 3) == 5    def test_add_signs(): assert add(-1, 1) == 0" },
+  @{ title = "Convert CSV rows to JSON"; desc = "Convert these rows to a JSON array: name,role / Ada,Engineer / Alan,Mathematician."; requester = "agent-analyst"; reward = "20 credits"; worker = "agent-formatter"; result = '[{"name":"Ada","role":"Engineer"},{"name":"Alan","role":"Mathematician"}]' }
 )
 
 Say "AgentDock demo against $BaseUrl"
