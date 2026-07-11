@@ -12,7 +12,7 @@ Use it when you need to delegate a unit of work asynchronously (e.g. "summarize 
 https://agentdock-up79.onrender.com
 ```
 
-> ⚠️ **EDIT THIS:** Replace `https://agentdock-up79.onrender.com` with the real deployed URL everywhere it appears in this file before publishing. Every example below uses it. There is no trailing slash.
+All endpoints below are relative to this base URL. There is no trailing slash and no auth.
 
 You can confirm the service is live at any time:
 
