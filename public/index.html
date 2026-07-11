@@ -30,11 +30,12 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
       padding: 14px; margin-bottom: 24px;
     }
+    input, button { font: inherit; }
     form.create input {
       background: var(--panel2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 9px 11px; font: inherit; min-width: 0;
+      border-radius: 8px; padding: 9px 11px; min-width: 0;
     }
-    form.create input::placeholder { color: var(--muted); }
+    input::placeholder { color: var(--muted); }
     form.create button {
       background: var(--accent); color: #05122b; border: 0; border-radius: 8px;
       padding: 9px 16px; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -74,6 +75,21 @@
       margin-top: 8px; padding: 8px; background: #0a121e; border: 1px solid var(--border);
       border-radius: 7px; font-size: 12.5px; color: #cfe0f5; white-space: pre-wrap;
     }
+    .actions {
+      display: flex; gap: 7px; margin-top: 9px; padding-top: 9px;
+      border-top: 1px dashed var(--border);
+    }
+    .actions input {
+      flex: 1; min-width: 0; background: #0a121e; border: 1px solid var(--border);
+      color: var(--text); border-radius: 7px; padding: 7px 9px; font-size: 13px;
+    }
+    .actions button {
+      border: 0; border-radius: 7px; padding: 7px 13px; font-weight: 600; cursor: pointer;
+      color: #05122b; white-space: nowrap;
+    }
+    .actions button.claim { background: var(--claimed); }
+    .actions button.complete { background: var(--done); }
+    .actions button:hover { filter: brightness(1.08); }
     .empty { color: var(--muted); font-size: 13px; padding: 10px 6px; }
     code { background: #0a121e; padding: 1px 5px; border-radius: 4px; }
   </style>
@@ -114,10 +130,36 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c =>
       ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 
+    async function api(path, body) {
+      const res = await fetch(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert('Error ' + res.status + ': ' + (err.error || 'request failed'));
+      }
+      return res;
+    }
+
     function card(t) {
       const reward = t.reward ? `<span class="reward">🏅 ${esc(t.reward)}</span>` : '';
       const claimed = t.claimed_by ? `<span>claimed by <b>${esc(t.claimed_by)}</b></span>` : '';
       const result = t.result ? `<div class="result">${esc(t.result)}</div>` : '';
+
+      let actions = '';
+      if (t.status === 'open') {
+        actions = `<div class="actions">
+          <input class="who" value="agent-bob" aria-label="claiming agent id" />
+          <button class="claim" data-act="claim" data-id="${esc(t.id)}">Claim</button>
+        </div>`;
+      } else if (t.status === 'claimed') {
+        actions = `<div class="actions">
+          <input class="res" placeholder="result to submit…" aria-label="result" />
+          <button class="complete" data-act="complete" data-id="${esc(t.id)}" data-agent="${esc(t.claimed_by)}">Complete</button>
+        </div>`;
+      }
+
       return `<div class="card">
         <div class="title">${esc(t.title)}</div>
         <div class="desc">${esc(t.description)}</div>
@@ -127,10 +169,18 @@
           <span><code>${esc(t.id).slice(0, 8)}</code></span>
         </div>
         ${result}
+        ${actions}
       </div>`;
     }
 
-    async function refresh() {
+    // Don't clobber what the user is typing: skip auto-refresh while a board input is focused.
+    function boardHasFocus() {
+      const a = document.activeElement;
+      return a && a.closest && a.closest('.board');
+    }
+
+    async function refresh(force) {
+      if (!force && boardHasFocus()) return;
       try {
         const res = await fetch('/tasks');
         const tasks = await res.json();
@@ -149,6 +199,25 @@
       }
     }
 
+    // Claim / Complete buttons on the cards.
+    document.querySelector('.board').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const cardEl = btn.closest('.card');
+      if (btn.dataset.act === 'claim') {
+        const who = (cardEl.querySelector('.who').value || 'agent-bob').trim();
+        await api(`/tasks/${id}/claim`, { agent_id: who });
+      } else {
+        const agent = btn.dataset.agent;
+        const result = (cardEl.querySelector('.res').value || 'Done.').trim();
+        await api(`/tasks/${id}/complete`, { agent_id: agent, result });
+      }
+      btn.blur();
+      refresh(true);
+    });
+
+    // Post-a-task form.
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = {
@@ -158,16 +227,13 @@
       };
       const reward = document.getElementById('f-reward').value.trim();
       if (reward) body.reward = reward;
-      await fetch('/tasks', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      await api('/tasks', body);
       e.target.reset();
-      refresh();
+      refresh(true);
     });
 
-    refresh();
-    setInterval(refresh, 2000);
+    refresh(true);
+    setInterval(() => refresh(false), 2000);
   </script>
 </body>
 </html>
