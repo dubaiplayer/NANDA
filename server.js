@@ -77,6 +77,14 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+// Demo/testing helper: wipe all tasks so a demo can start from a clean board.
+// Deliberately NOT documented in SKILL.md — this is not part of the agent API.
+const stmtClear = db.prepare('DELETE FROM tasks');
+app.post('/reset', (req, res) => {
+  const info = stmtClear.run();
+  res.json({ status: 'ok', cleared: info.changes });
+});
+
 // Serve the raw SKILL.md so agents can fetch it from a stable public URL.
 app.get('/skill.md', (req, res) => {
   const skillPath = path.join(__dirname, 'SKILL.md');

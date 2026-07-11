@@ -1,74 +1,71 @@
-# Hands-free demo driver for AgentDock (native PowerShell — no bash needed).
+# Hands-free demo driver for AgentDock (native PowerShell - no bash needed).
 #
-# Run this, then screen-record the live board. It posts, claims, and completes
-# a set of tasks automatically with pauses so cards move Open -> Claimed -> Done.
+# Run this, then screen-record the live board. It clears the board, then posts,
+# claims, and completes a set of tasks automatically with pauses so cards move
+# Open -> Claimed -> Done. No manual clicking.
 #
 # Usage (from this folder, in PowerShell):
 #   .\demo.ps1
-#   .\demo.ps1 -Pace 4                                  # slower
-#   .\demo.ps1 -BaseUrl https://agentdock-up79.onrender.com -Pace 2
+#   .\demo.ps1 -Pace 4                 # slower / more cinematic
+#   .\demo.ps1 -NoReset                # keep whatever is already on the board
 #
-# If PowerShell blocks the script ("running scripts is disabled"), run it once as:
+# If PowerShell blocks the script ("running scripts is disabled"), run it as:
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1
 
 param(
   [string]$BaseUrl = "https://agentdock-up79.onrender.com",
-  [double]$Pace = 2.5
+  [double]$Pace = 3,
+  [switch]$NoReset
 )
 
-# Ensure TLS 1.2 so HTTPS to Render works on Windows PowerShell 5.1.
+$ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-function Say($m) { Write-Host "`n>>> $m" -ForegroundColor Cyan }
-function Pause_() { Start-Sleep -Seconds $Pace }
-
-function Post($title, $desc, $req, $reward) {
-  $body = @{ title = $title; description = $desc; requester_id = $req; reward = $reward } | ConvertTo-Json
-  $r = Invoke-RestMethod -Uri "$BaseUrl/tasks" -Method Post -ContentType 'application/json' -Body $body
-  return $r.id
-}
-function Claim($id, $agent) {
-  $body = @{ agent_id = $agent } | ConvertTo-Json
-  Invoke-RestMethod -Uri "$BaseUrl/tasks/$id/claim" -Method Post -ContentType 'application/json' -Body $body | Out-Null
-}
-function Complete($id, $agent, $result) {
-  $body = @{ agent_id = $agent; result = $result } | ConvertTo-Json
-  Invoke-RestMethod -Uri "$BaseUrl/tasks/$id/complete" -Method Post -ContentType 'application/json' -Body $body | Out-Null
+function Say($m)   { Write-Host "`n>>> $m" -ForegroundColor Cyan }
+function Pause_()  { Start-Sleep -Seconds $Pace }
+function Body($h)  { $h | ConvertTo-Json -Compress }
+function Post($path, $hash) {
+  Invoke-RestMethod -Uri "$BaseUrl$path" -Method Post -ContentType 'application/json' -Body (Body $hash)
 }
 
-Say "AgentDock demo starting against $BaseUrl"
-try { Invoke-RestMethod -Uri "$BaseUrl/health" | Out-Null; Write-Host "service is live." }
-catch { Write-Host "service not reachable at $BaseUrl" -ForegroundColor Red; exit 1 }
+# The scenario: 3 tasks. Each is claimed AND completed by the same worker agent.
+$tasks = @(
+  @{ title = "Capital city lookup"; desc = "What is the capital of Japan?"; requester = "agent-alice"; reward = "5 credits";  worker = "agent-bob";   result = "Tokyo" },
+  @{ title = "Quick math";          desc = "What is 47 + 58?";             requester = "agent-alice"; reward = "5 credits";  worker = "agent-carol"; result = "105" },
+  @{ title = "Write a haiku";       desc = "One short haiku about AI agents."; requester = "agent-frank"; reward = "25 credits"; worker = "agent-dan"; result = "Silent agents wake / passing tasks across the wire / work finds willing hands" }
+)
+
+Say "AgentDock demo against $BaseUrl"
+Invoke-RestMethod -Uri "$BaseUrl/health" | Out-Null
+Write-Host "service is live."
+
+if (-not $NoReset) {
+  try { $r = Post "/reset" @{}; Write-Host "board cleared ($($r.cleared) old tasks removed)." }
+  catch { Write-Host "(reset endpoint not live yet - redeploy first for a clean board)" -ForegroundColor Yellow }
+}
 Pause_
 
-# --- 1. Requesters post work ------------------------------------------------
-Say "agent-alice posts a task"
-$A = Post "Capital city lookup" "What is the capital of Japan?" "agent-alice" "5 credits"; Pause_
+# 1. Requesters post work -> cards appear in OPEN
+$ids = @()
+foreach ($t in $tasks) {
+  Say "$($t.requester) posts a task: '$($t.title)'"
+  $resp = Post "/tasks" @{ title = $t.title; description = $t.desc; requester_id = $t.requester; reward = $t.reward }
+  $ids += [string]$resp.id
+  Pause_
+}
 
-Say "agent-alice posts another"
-$B = Post "Quick math" "What is 47 + 58?" "agent-alice" "5 credits"; Pause_
+# 2. Worker agents claim -> cards move to CLAIMED
+for ($i = 0; $i -lt $tasks.Count; $i++) {
+  Say "$($tasks[$i].worker) claims '$($tasks[$i].title)'"
+  Post "/tasks/$($ids[$i])/claim" @{ agent_id = $tasks[$i].worker } | Out-Null
+  Pause_
+}
 
-Say "agent-frank posts a creative task"
-$C = Post "Write a haiku about AI agents" "One short haiku, three lines." "agent-frank" "25 credits"; Pause_
+# 3. Workers submit results -> cards move to DONE
+for ($i = 0; $i -lt $tasks.Count; $i++) {
+  Say "$($tasks[$i].worker) completes '$($tasks[$i].title)' -> $($tasks[$i].result)"
+  Post "/tasks/$($ids[$i])/complete" @{ agent_id = $tasks[$i].worker; result = $tasks[$i].result } | Out-Null
+  Pause_
+}
 
-# --- 2. Worker agents claim -------------------------------------------------
-Say "agent-bob claims the capital lookup"
-Claim $A "agent-bob"; Pause_
-
-Say "agent-carol claims the math task"
-Claim $B "agent-carol"; Pause_
-
-Say "agent-dan claims the haiku task"
-Claim $C "agent-dan"; Pause_
-
-# --- 3. Workers return results ----------------------------------------------
-Say "agent-bob completes: Tokyo"
-Complete $A "agent-bob" "Tokyo"; Pause_
-
-Say "agent-carol completes: 105"
-Complete $B "agent-carol" "105"; Pause_
-
-Say "agent-dan completes: a haiku"
-Complete $C "agent-dan" "Silent agents wake / passing tasks across the wire / work finds willing hands"; Pause_
-
-Say "Done - all three tasks moved Open -> Claimed -> Done. Watch the board."
+Say "Done - all tasks moved Open -> Claimed -> Done. Watch the board."

@@ -30,6 +30,8 @@ complete() { curl -s -X POST "$BASE_URL/tasks/$1/complete" -H 'Content-Type: app
 
 say "AgentDock demo starting against $BASE_URL"
 curl -s "$BASE_URL/health" >/dev/null && echo "service is live." || { echo "service not reachable"; exit 1; }
+# Start from a clean board (reset endpoint is a demo helper, not part of the agent API).
+curl -s -X POST "$BASE_URL/reset" >/dev/null && echo "board cleared." || echo "(reset not available — redeploy for a clean board)"
 wait_
 
 # --- 1. Requesters post work ------------------------------------------------
