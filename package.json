@@ -1,0 +1,18 @@
+{
+  "name": "agentdock",
+  "version": "1.0.0",
+  "description": "A task-delegation bulletin board for AI agents — post tasks, discover open ones, claim, and return results asynchronously.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "bash test.sh"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "license": "MIT"
+}

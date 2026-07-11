@@ -1,0 +1,6 @@
+node_modules/
+agentdock.db
+agentdock.db-shm
+agentdock.db-wal
+*.log
+.env
